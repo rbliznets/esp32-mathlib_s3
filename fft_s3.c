@@ -7,34 +7,23 @@
 */
 
 #include "fft_s3.h"
+#include <assert.h>
 #include <math.h>
+#include <stddef.h>
 
 #include <stdio.h>
 #include "esp_attr.h"
 
 // Calculates the base-2 logarithm of the FFT size.
-// Returns the log2 value if fftSize is a power of two, otherwise returns a negative value.
-int16_t fft_log2(uint32_t fftSize)
+// Returns log2 if fftSize is a power of two, negative floor(log2) if not, or -1 if fftSize == 0.
+int16_t IRAM_ATTR fft_log2(uint32_t fftSize)
 {
-    uint32_t x = 0x8000; // Start with the highest bit for a 16-bit value
-    int16_t res = 15;    // Corresponding log2 value
-    while (x != 0)
-    {
-        if (((x & fftSize) != 0) || (res == 0))
-        {
-            if (x == fftSize) // fftSize is a power of two
-            {
-                return res;
-            }
-            else // fftSize is not a power of two
-            {
-                return -res;
-            }
-        }
-        res--;   // Decrement the log2 estimate
-        x >>= 1; // Shift the bit mask right
-    }
-    return 0; // Should not be reached for valid inputs
+    if (fftSize == 0)
+        return -1;
+    int16_t res = (int16_t)(31 - __builtin_clz(fftSize));
+    if ((fftSize & (fftSize - 1)) == 0)
+        return res;
+    return (int16_t)(-res);
 }
 
 // Updates the bit-reversed index for the next iteration in bit-reversal permutation.
@@ -54,11 +43,15 @@ void revbin_permute_pie(complex_q15 *data, uint32_t fftSize, uint32_t width);
 // Performs bit-reversal permutation on the FFT data array in-place.
 void IRAM_ATTR revbin_permute(complex_q15 *data, uint32_t fftSize)
 {
+    assert(data != NULL);
+    assert((fftSize >= 2) && ((fftSize & (fftSize - 1)) == 0));
+    if ((data == NULL) || (fftSize < 2) || ((fftSize & (fftSize - 1)) != 0))
+        return;
 #if defined(__XTENSA__)
     // EE.BITREV covers 4..10 bits (sizes 16..1024)
     if ((fftSize >= 16) && (fftSize <= 1024))
     {
-        revbin_permute_pie(data, fftSize, ((uint32_t)fft_log2(fftSize)) & 7);
+        revbin_permute_pie(data, fftSize, ((uint32_t)__builtin_ctz(fftSize)) & 7);
         return;
     }
 #endif
@@ -134,7 +127,14 @@ void init_fft(complex_q15 *w, uint32_t fftSize)
 // Gets the pointer to the twiddle factor array for a specific FFT size from the pre-calculated table.
 complex_q15 *getW(complex_q15 *w, uint32_t fftSize, uint32_t fftSize2)
 {
+    assert(w != NULL);
+    assert(fftSize2 >= 8);
     assert(fftSize >= fftSize2); // fftSize2 should not be larger than the maximum fftSize used in init_fft
+    assert((fftSize & (fftSize - 1)) == 0);
+    assert((fftSize2 & (fftSize2 - 1)) == 0);
+    if ((w == NULL) || (fftSize2 < 8) || (fftSize < fftSize2) ||
+        ((fftSize & (fftSize - 1)) != 0) || ((fftSize2 & (fftSize2 - 1)) != 0))
+        return NULL;
 
     complex_q15 *w_cur = w; // Start at the beginning of the table
     while (fftSize > fftSize2)
@@ -152,6 +152,7 @@ inline void fft_radix2(complex_q15 *data, complex_q15 *w, uint32_t fftSize)
 {
     assert(((uint32_t)data % 16) == 0); // Ensure alignment
     assert(fftSize >= 16);              // Ensure minimum size
+    assert((fftSize & (fftSize - 1)) == 0);
 
     fft_r2_q15_pie(data, w, fftSize);
 }
@@ -163,6 +164,7 @@ inline void fft_radix2_scale(complex_q15 *data, complex_q15 *w, uint32_t fftSize
 {
     assert(((uint32_t)data % 16) == 0); // Ensure alignment
     assert(fftSize >= 16);              // Ensure minimum size
+    assert((fftSize & (fftSize - 1)) == 0);
 
     fft_r2s_q15_pie(data, w, fftSize);
 }

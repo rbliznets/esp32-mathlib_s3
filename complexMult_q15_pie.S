@@ -1,4 +1,3 @@
-    .section .iram1,"ax"  // Place this function in the IRAM1 section (for faster access)
     .text
     .type   cmul_q15_pie,@function
     .align  4
@@ -18,7 +17,6 @@ cmul_q15_pie:
 
     retw.n  // Return from function (windowed return)
 /////////////////////////////////////////////////////////////////////////////////
-    .text
     .type   cmul10_q15_pie,@function
     .align  4
     .global cmul10_q15_pie

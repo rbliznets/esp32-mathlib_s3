@@ -1,11 +1,9 @@
-    .section .iram1,"ax"  // Place this function in the IRAM1 section (for faster access)
     .text
     .align  4
 	.literal_position
 	.literal .Q16_05, 2147450879  // Literal for 0.5 in Q16 format (used for normalization after addition/subtraction)
 	.literal .Q15_05, 1073692671  // Literal for 0.5 in Q15 format (used for normalization after addition/subtraction)
 ///////////////////////////////////////////////////////////////////////////////////////////////////////
-    .text
     .type   fft_r2_q15_pie,@function
     .align  4
     .global fft_r2_q15_pie

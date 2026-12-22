@@ -1,8 +1,7 @@
-    .section .iram1,"ax"  // Place this function in the IRAM1 section (for faster access)
     .text
     .align  4
 	.literal_position
-	.literal .LC1_MX_32, 2147483647   // Literal for maximum value of a 32-bit signed integer (0x7FFFFFFF)
+	.literal .LC1_MX_16, 32767        // Literal for maximum value of a 16-bit signed integer (0x7FFF)
 	.literal .Q15_05, 1073692671      // Literal for 0.5 in Q15 format (used when mult=1)
 /////////////////////////////////////////////////////////////////////////////////////////
     .type   normalize_q15_pie,@function
@@ -43,18 +42,21 @@ normalize_q15_pie:
     ee.vmax.s16     q2, q3, q2 //maximum x1 (reduce to single value in q2)
 
     ee.movi.32.a	q1, a6, 0 // Move the minimum value (low 32 bits of q1) to register a6
-    slli 	        a6, a6, 16  // Shift minimum left by 16 bits (to get the high 16 bits of the int16_t)
-    abs 	        a6, a6      // Take absolute value of the minimum
+    slli 	        a6, a6, 16  // Shift low 16-bit signed minimum to upper half
+    srai 	        a6, a6, 16  // Sign-extend int16_t to int32_t (-32768..0)
+    abs 	        a6, a6      // Absolute value in int32_t (0..32768, safe for INT16_MIN)
     ee.movi.32.a	q2, a7, 0 // Move the maximum value (low 32 bits of q2) to register a7
-    slli 	        a7, a7, 16  // Shift maximum left by 16 bits
+    slli 	        a7, a7, 16  // Shift low 16-bit signed maximum to upper half
+    srai 	        a7, a7, 16  // Sign-extend int16_t to int32_t (0..32767)
     max             a2, a6, a7 // a2 = max(abs(minimum), maximum) (find the largest absolute value in the data)
 
     bnez    a2, .l1_normalize_q15_pie  // If the maximum absolute value is not zero, continue normalization
         retw.n  // Return if max == 0 (no normalization needed, all values are zero)
 .l1_normalize_q15_pie:
 
-    l32r	a6, .LC1_MX_32  // Load the maximum 32-bit signed integer value (0x7FFFFFFF)
-    quos    a2, a6, a2  // a2 = 0x7FFFFFFF / (max_abs_value << 16) (calculate scaling factor)
+    l32r	a6, .LC1_MX_16  // Load 0x7FFF (32767)
+    min     a2, a2, a6      // Clamp 32768 -> 32767 so mult = 1 (not 0) for INT16_MIN
+    quos    a2, a6, a2  // a2 = 32767 / min(max_abs_value, 32767) (calculate scaling factor)
     bnei    a2, 1, .l2_normalize_q15_pie  // If scaling factor is not 1, continue with general normalization
         retw.n // Return if mult == 1 (no scaling needed, values already fit in Q15 range)
 .l2_normalize_q15_pie:
@@ -113,17 +115,20 @@ normalize_q14_pie:
 
     ee.movi.32.a	q1, a6, 0 // Move the minimum value (low 32 bits of q1) to register a6
     slli 	        a6, a6, 16 
+    srai 	        a6, a6, 16 
     abs 	        a6, a6 
     ee.movi.32.a	q2, a7, 0 // Move the maximum value (low 32 bits of q2) to register a7
     slli 	        a7, a7, 16 
+    srai 	        a7, a7, 16 
     max             a2, a6, a7 // a2 = max(abs(minimum), maximum) (find the largest absolute value in the data)
 
     bnez    a2, .l1_normalize_q14_pie  // If the maximum absolute value is not zero, continue normalization
         retw.n  // Return if max == 0 (no normalization needed, all values are zero)
 .l1_normalize_q14_pie:
 
-    l32r	a6, .LC1_MX_32  // Load the maximum 32-bit signed integer value (0x7FFFFFFF)
-    quos    a2, a6, a2  // a2 = 0x7FFFFFFF / (max_abs_value << 16) (calculate scaling factor)
+    l32r	a6, .LC1_MX_16  // Load 0x7FFF (32767)
+    min     a2, a2, a6      // Clamp 32768 -> 32767 so mult = 1 triggers 0.5 scaling for INT16_MIN
+    quos    a2, a6, a2  // a2 = 32767 / min(max_abs_value, 32767) (calculate scaling factor)
     bnei    a2, 1, .l2_normalize_q14_pie  // If scaling factor is not 1, continue with general normalization
     // Scaling factor is 1, but for Q14, we still need to scale by 0.5 (represented as Q15_05) to fit in the Q14 range
     l32r a14,.Q15_05      // Load 0.5 in Q15 format
@@ -150,4 +155,3 @@ normalize_q14_pie:
 .loop2_end_normalize_q14_pie:
 
     retw.n  // Return from function (windowed return)
-

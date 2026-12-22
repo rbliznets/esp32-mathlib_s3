@@ -1,4 +1,3 @@
-    .section .iram1,"ax"  // Place this function in the IRAM1 section (for faster access)
     .text
     .type   magnitude_q15_pie,@function
     .align  4

@@ -2,7 +2,7 @@
     .align  4
 	.literal_position
 	.literal .Q15_05, 1073692671    // Literal for 0.5 in Q15 format (used for normalization)
-	.literal .LC1_MX_32, 2147483647  // Literal for maximum value of a 32-bit signed integer (0x7FFFFFFF)
+	.literal .LC1_MX_16, 32767       // Literal for maximum value of a 16-bit signed integer (0x7FFF)
 ///////////////////////////////////////////////////////////////////////////////////////////////////////
     .type   fft_r2s_q15_pie,@function
     .align  4
@@ -82,15 +82,18 @@ fft_r2s_q15_pie:
     ee.vunzip.16    q7, q4
     ee.vmax.s16     q7, q4, q7 // maximum x1 (reduce to single maximum in q7)
     ee.movi.32.a	q6, a5, 0 // Move the minimum value from q6 (low 32 bits) to register a5
-    slli 	        a5, a5, 16  // Shift minimum left by 16 bits (likely to get the high 16 bits of the int16_t value)
-    abs 	        a5, a5      // Take absolute value of the minimum
+    slli 	        a5, a5, 16  // Shift low 16-bit signed minimum to upper half
+    srai 	        a5, a5, 16  // Sign-extend int16_t to int32_t (-32768..0)
+    abs 	        a5, a5      // Absolute value in int32_t (0..32768, safe for INT16_MIN)
     ee.movi.32.a	q7, a14, 0 // Move the maximum value from q7 (low 32 bits) to register a14
-    slli 	        a14, a14, 16  // Shift maximum left by 16 bits
+    slli 	        a14, a14, 16  // Shift low 16-bit signed maximum to upper half
+    srai 	        a14, a14, 16  // Sign-extend int16_t to int32_t (0..32767)
     max             a5, a5, a14 // a5 = max(abs(minimum), maximum) (find the largest absolute value)
 
     beqz    a5, .end  // If the largest absolute value is zero, no scaling needed, jump to end
-    l32r	a15, .LC1_MX_32  // Load the maximum 32-bit signed integer value (0x7FFFFFFF)
-    quos    a5, a15, a5  // a5 = 0x7FFFFFFF / (max_abs_value << 16) (calculate scaling factor)
+    l32r	a15, .LC1_MX_16  // Load 0x7FFF (32767)
+    min     a5, a5, a15      // Clamp 32768 -> 32767 so mult = 1 halves values for INT16_MIN
+    quos    a5, a15, a5  // a5 = 32767 / min(max_abs_value, 32767) (calculate scaling factor)
     bnei    a5,1,.normalize_stageN_0  // If scaling factor is not 1, jump to normalization
     // Scaling factor is 1, use 0.5 for normalization (no actual scaling, just normalization by 2)
     l32r a14,.Q15_05
@@ -171,14 +174,17 @@ fft_r2s_q15_pie:
     ee.vmax.s16     q7, q4, q7 //maximum x1
     ee.movi.32.a	q6, a5, 0 //minimum
     slli 	        a5, a5, 16 
+    srai 	        a5, a5, 16 
     abs 	        a5, a5
     ee.movi.32.a	q7, a14, 0 //maximum
     slli 	        a14, a14, 16 
+    srai 	        a14, a14, 16 
     max             a5, a5, a14 //max(-minimum,maximum)
 
     beqz    a5, .end  // If the largest absolute value is zero, no scaling needed, jump to end
-    l32r	a15, .LC1_MX_32  // Load the maximum 32-bit signed integer value (0x7FFFFFFF)
-    quos    a5, a15, a5  // a5 = 0x7FFFFFFF / (max_abs_value << 16) (calculate scaling factor)
+    l32r	a15, .LC1_MX_16  // Load 0x7FFF (32767)
+    min     a5, a5, a15      // Clamp 32768 -> 32767 so mult = 1 halves values for INT16_MIN
+    quos    a5, a15, a5  // a5 = 32767 / min(max_abs_value, 32767) (calculate scaling factor)
     bnei    a5,1,.normalize_stage2_0  // If scaling factor is not 1, jump to normalization
     // Scaling factor is 1, use 0.5 for normalization (no actual scaling, just normalization by 2)
     l32r a14,.Q15_05
@@ -241,9 +247,11 @@ fft_r2s_q15_pie:
     ee.vmax.s16     q7, q4, q7 //maximum x1
     ee.movi.32.a	q6, a5, 0 //minimum
     slli 	        a5, a5, 16 
+    srai 	        a5, a5, 16 
     abs 	        a5, a5
     ee.movi.32.a	q7, a14, 0 //maximum
     slli 	        a14, a14, 16 
+    srai 	        a14, a14, 16 
     max             a5, a5, a14 //max(-minimum,maximum)
 
 //@@@@@@@@@@@@@@@@@@@@@@@@@@
@@ -252,8 +260,9 @@ fft_r2s_q15_pie:
 
 
     beqz    a5, .end  // If the largest absolute value is zero, no scaling needed, jump to end
-    l32r	a15, .LC1_MX_32  // Load the maximum 32-bit signed integer value (0x7FFFFFFF)
-    quos    a5, a15, a5  // a5 = 0x7FFFFFFF / (max_abs_value << 16) (calculate scaling factor)
+    l32r	a15, .LC1_MX_16  // Load 0x7FFF (32767)
+    min     a5, a5, a15      // Clamp 32768 -> 32767 so mult = 1 halves values for INT16_MIN
+    quos    a5, a15, a5  // a5 = 32767 / min(max_abs_value, 32767) (calculate scaling factor)
     bnei    a5,1,.normalize_stage1_0  // If scaling factor is not 1, jump to normalization
     // Scaling factor is 1, use 0.5 for normalization (no actual scaling, just normalization by 2)
     l32r a14,.Q15_05

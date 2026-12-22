@@ -255,8 +255,8 @@ inline void fir_16_16_q15(q15 *in, q15 *k, uint32_t ksize, q15 *out, uint32_t si
     assert(ksize > 0);
     // Ensure output size is a multiple of 8
     assert((size % 8) == 0);
-    // Ensure output size is greater than 8
-    assert(size > 8);
+    // Ensure output size is at least 8
+    assert(size >= 8);
 
     fir_16_16_q15_pie(in, k, ksize, out, size);
 }

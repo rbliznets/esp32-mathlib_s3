@@ -1,4 +1,3 @@
-    .section .iram1,"ax"  // Place this function in the IRAM1 section (for faster access)
     .text
     .align  4
 	.literal_position
@@ -18,6 +17,12 @@ atan2_q15_s3:
 // x   - a3  (input x coordinate)
 // &tan - a4 (pointer to lookup table of tangent values for CORDIC)
     entry	a1, 16  // Function entry, allocate 16 bytes on the stack for ABI
+
+    or      a5, a2, a3
+    bnez    a5, .atan2_nonzero
+        movi.n  a2, 0    // atan2(0, 0) = 0
+        retw.n
+.atan2_nonzero:
 
     abs 	a5, a3       // x1 = absolute value of x (a5 = abs(a3))
     movi.n  a6, 0        // sum = 0 (initialize angle accumulator a6)

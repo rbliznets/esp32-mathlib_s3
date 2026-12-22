@@ -17,7 +17,7 @@ extern "C"
     /// log2 for FFT.
     /*!
         \param[in] fftSize FFT size.
-        \return log2
+        \return log2 if fftSize is a power of 2, negative floor(log2) if not, or -1 if fftSize == 0.
     */
     int16_t fft_log2(uint32_t fftSize);
     /// Initialize FFT twiddle factors.
@@ -29,10 +29,10 @@ extern "C"
     void init_fft(complex_q15 *w, uint32_t fftSize);
     /// Get FFT twiddle array for a specific size.
     /*!
-        \param[in] w twiddle array (fftSize2 elements)
-        \param[in] fftSize desired FFT size.
-        \param[in] fftSize2 maximum FFT size (size of the w array).
-        \return pointer to the start of the FFT twiddle array for fftSize.
+        \param[in] w twiddle array (fftSize elements, initialized by init_fft).
+        \param[in] fftSize maximum FFT size (size of the w array, power of 2, >= 8).
+        \param[in] fftSize2 desired FFT size (power of 2, 8 <= fftSize2 <= fftSize).
+        \return pointer to the start of the FFT twiddle array for fftSize2, or NULL on invalid arguments.
     */
     complex_q15 *getW(complex_q15 *w, uint32_t fftSize, uint32_t fftSize2);
 

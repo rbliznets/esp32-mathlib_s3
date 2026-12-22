@@ -40,7 +40,7 @@ TEST_CASE("fft_q15", "[math][mathlib_s3]")
 {
    TEST_ASSERT_EQUAL_INT16(10,fft_log2(1024));
    TEST_ASSERT_EQUAL_INT16(-9,fft_log2(1000));
-   TEST_ASSERT_EQUAL_INT16(0,fft_log2(0));
+   TEST_ASSERT_EQUAL_INT16(-1,fft_log2(0));
 
    std::memset(w,0,sizeof(w));
    STARTTIMESHOT();

@@ -1,4 +1,3 @@
-    .section .iram1,"ax"  // Place this function in the IRAM1 section (for faster access)
     .text
     .type   copy_pie,@function
     .align  4
@@ -21,7 +20,6 @@ copy_pie:
 
     retw.n  // Return from function (windowed return)
 /////////////////////////////////////////////////////////////////////////////////
-    .text
     .type   copy_16_pie,@function
     .align  4
     .global copy_16_pie

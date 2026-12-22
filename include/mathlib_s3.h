@@ -14,14 +14,16 @@ extern "C"
 {
 #endif
 
+#ifndef M_PI
 #define M_PI 3.14159265358979323846
+#endif
 
     typedef int16_t q15; ///< fixed point S.15
-#define toQ15(f) ((q15)(f * INT16_MAX))
-#define toFloat(q) ((((int16_t)q)) / ((float)INT16_MAX))
+#define toQ15(f) ((q15)((f) * INT16_MAX))
+#define toFloat(q) (((int16_t)(q)) / ((float)INT16_MAX))
 
-#define toQ15Angle(f) ((q15)((f / (2 * M_PI)) * INT16_MAX))
-#define toFloatAngle(q) ((q / float(INT16_MAX)) * 2 * M_PI)
+#define toQ15Angle(f) ((q15)(((f) / (2 * M_PI)) * INT16_MAX))
+#define toFloatAngle(q) (((q) / ((float)INT16_MAX)) * 2 * M_PI)
 
 #define to16SIZE(size) ((((size) + 15) / 16) * 16)
 #define to8SIZE(size) ((((size) + 7) / 8) * 8)
